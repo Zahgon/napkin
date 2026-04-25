@@ -82,20 +82,16 @@ class MethodCall:
         ex)
         foo.func().return('value')
         """
-        self.specify_return_params(Params(args, kargs))
+        pass
 
     def note(self, callee=None, caller=None):
         """
         Specify note for caller/callee side.
         """
-        assert callee or caller, 'At least one argument necessary'
-        self.notes[:] = (callee, caller)
-        return self
+        pass
 
     def specify_return_params(self, params):
-        if self.ret_params:
-            raise ReturnError('double return')
-        self.ret_params = params
+        pass
 
 
 class Method:
@@ -152,8 +148,7 @@ class Object(object):
         return self.create_method(name)
 
     def create_method(self, name):
-        method = self.methods.setdefault(name, Method(self, name))
-        return method
+        pass
 
     def __enter__(self):
         self.sd.enter_top_object(self)
@@ -167,19 +162,19 @@ class Object(object):
         return self.name
 
     def invoke_call(self, call):
-        self.sd.invoke_call(call)
+        pass
 
     #
     # Used by MethodCall
     #
     def enter_call(self, call):
-        self.sd.enter_call(call)
+        pass
 
     def exit_call(self):
-        self.sd.exit_call()
+        pass
 
     def note(self, text):
-        self.sd.note_over(self, text)
+        pass
 
 
 class Frag:
@@ -237,83 +232,25 @@ class Context(object):
     def object(self, name, cls=None, stereotype=None):
         """Create an object
         """
-        obj = self._objects.setdefault(name,
-                                       Object(self, name, cls=cls,
-                                              stereotype=stereotype,
-                                              instance_id=self._num_objects))
-        self._num_objects += 1
-        return obj
+        pass
 
     def enter_top_object(self, obj):
-        if self._call_stack:
-            raise TopLevelCallerError('Top level caller cannot be set again')
-        assert self._current_call is None
-
-        self._call_stack.append(self._current_call)
-        # Add a guard call as the first item, which makes the overall logic
-        # simpler.
-        guard_call = MethodCall(obj, Method(obj, '<<somewhere>>'), None, None)
-        self._current_call = guard_call
+        pass
 
     def leave_top_object(self):
-        assert len(self._call_stack) == 1
-        self.return_any_pending_call()
-
-        self._current_call = self._call_stack.pop()
-        assert self._current_call is None
+        pass
 
     def invoke_call(self, call):
-        if self._current_call.ret_params:
-            raise CallError('Current function already returned')
-
-        if self._current_frag and self._current_frag.op_name == 'alt':
-            raise CallError('Cannot be invoked inside alt level')
-
-        self.return_any_pending_call()
-
-        if not call.obj.valid:
-            raise CallError('Object was destroyed')
-
-        self._pending_call = call
+        pass
 
     def return_any_pending_call(self):
-        pending_call = self._pending_call
-        if pending_call:
-            caller = self._current_call.obj
-            call_action = sd_action.Call(caller,
-                                         pending_call.obj,
-                                         pending_call.method.name,
-                                         pending_call.params,
-                                         pending_call.method.flags,
-                                         pending_call.notes)
-            self._sequence.append(call_action)
-
-            ret_params = self._pending_call.ret_params
-            ret_action = (sd_action.Return(ret_params)
-                          if ret_params else
-                          sd_action.ImplicitReturn())
-            self._add_return_action(self._pending_call, ret_action)
-            self._pending_call = None
+        pass
 
     def _add_return_action(self, call, ret_action):
-        if 'd' in call.method.flags:
-
-            # Make it invalid to use the object after the destructor returns.
-            call.obj.valid = False
-
-        self._sequence.append(ret_action)
+        pass
 
     def enter_call(self, call):
-        caller = self._current_call.obj
-        action = sd_action.Call(caller, call.obj,
-                                call.method.name, call.params,
-                                call.method.flags, call.notes)
-
-        self._sequence.append(action)
-
-        self._call_stack.append(self._current_call)
-        self._current_call = call
-        self._pending_call = None
+        pass
 
     def exit_call(self):
         #
@@ -323,79 +260,34 @@ class Context(object):
         #     bar.func()       (1)
         #
         # for returning (1)
-        self.return_any_pending_call()
-        # for returning (2)
-        ret_params = self._current_call.ret_params
-        ret_action = (sd_action.Return(ret_params)
-                      if ret_params else
-                      sd_action.ImplicitReturn())
-        self._add_return_action(self._current_call, ret_action)
-
-        self._current_call = self._call_stack.pop()
+        pass
 
     def ret(self, *args, **kargs):
         """
         Return from the current call
         """
-        if len(self._call_stack) == 1:
-            """
-            Invalid operation in the top level caller
-            ex)
-                    with foo:
-                        bar.func()
-                        c.ret()             <--- Invalid
-            """
-            raise CallError('Return from top level caller')
-
-        """
-        ex)
-                with foo.func():
-                    bar.func()
-                    c.ret()             <---
-        """
-        self._current_call.specify_return_params(Params(args, kargs))
+        pass
 
     def opt(self, condition=None):
-        return Frag(self, 'opt', condition)
+        pass
 
     def loop(self, condition=None):
-        return Frag(self, 'loop', condition)
+        pass
 
     def alt(self):
-        return Frag(self, 'alt')
+        pass
 
     def choice(self, condition=None):
-        return Frag(self, 'choice', condition)
+        pass
 
     def group(self, label=None):
-        return Frag(self, 'group', label)
+        pass
 
     def enter_frag(self, frag):
-        if self._current_call and self._current_call.ret_params:
-            raise FragError('Current function already returned')
-
-        self.return_any_pending_call()
-
-        if self._current_frag and self._current_frag.op_name == 'alt':
-            if frag.op_name != 'choice':
-                raise FragError('Other frag except choice not '
-                                'allowed inside alt')
-
-        self._frag_stack.append(self._current_frag)
-        self._current_frag = frag
-        self._sequence.append(
-            sd_action.FragBegin(frag.op_name, frag.condition))
+        pass
 
     def exit_frag(self):
-        self.return_any_pending_call()
-
-        # Check if there is no action inside frag
-        last_sequence = self._sequence[-1]
-        if isinstance(last_sequence, sd_action.FragBegin):
-            raise FragError('Empty fragment')
-
-        self._sequence.append(sd_action.FragEnd(self._current_frag.op_name))
-        self._current_frag = self._frag_stack.pop()
+        pass
 
     def create(self, obj_or_call):
         """Create object and invoke the constructor.
@@ -403,79 +295,32 @@ class Context(object):
         If obj_or_call is Object type, default constructor called, <<create>>
         is called.
         """
-
-        if self._current_call is None:
-            raise CreateError('No caller specified')
-
-        if isinstance(obj_or_call, Object):
-            obj = obj_or_call
-            method = obj.create_method('<<create>>')
-            call = method()
-        elif isinstance(obj_or_call, MethodCall):
-            call = obj_or_call
-            obj = call.obj
-            method = call.method
-        else:
-            raise CreateError('Invalid argument')
-
-        if len(obj.methods) > 1:
-            raise CreateError('Object is already being used')
-
-        if obj.created:
-            raise CreateError('Object was already created')
-        else:
-            obj.created = True
-
-        method.flags = 'c'
-        return call
+        pass
 
     def destroy(self, obj_or_call):
         """Invoke the destructor then destroy the object.
         """
-        if self._current_call is None:
-            raise DestroyError('No caller specified')
-
-        if isinstance(obj_or_call, Object):
-            obj = obj_or_call
-            if not obj.valid:
-                raise DestroyError('Object already destroyed')
-            method = obj.create_method('<<destroy>>')
-            call = method()
-        elif isinstance(obj_or_call, MethodCall):
-            call = obj_or_call
-            obj = call.obj
-            method = call.method
-        else:
-            raise CreateError('Invalid argument')
-
-        # the object will become invalid when it returns from the destructor
-        method.flags = 'd'
-        return call
+        pass
 
     def note(self, text):
         """Add note over current object.
         """
-        if self._current_call is None:
-            raise DestroyError('No object specified')
-        self._current_call.obj.note(text)
+        pass
 
     def note_over(self, obj, text):
-        self.return_any_pending_call()
-        self._sequence.append(sd_action.Note(text, obj=obj))
+        pass
 
     def delay(self, text=None):
-        self.return_any_pending_call()
-        self._sequence.append(sd_action.Delay(text))
+        pass
 
     def divide(self, text=None):
-        self.return_any_pending_call()
-        self._sequence.append(sd_action.Divide(text))
+        pass
 
     def outside(self, from_right=False):
-        return Outside(self, from_right)
+        pass
 
     def raw_header(self, text):
-        self._raw_headers.append(text)
+        pass
 
 
 def parse(sd_func):
